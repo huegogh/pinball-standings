@@ -3,19 +3,72 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#06070c" />
     <title>Stanislaus Pinball League — Standings</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Press+Start+2P&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        var stored = localStorage.getItem("stanpin-theme");
+        var isDark = stored !== "light";
+        document.documentElement.classList.toggle("dark", isDark);
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", isDark ? "#06070c" : "#ffffff");
+      })();
+    </script>
     <style>
+      /*
+       * "Attract Mode" design tokens — carried from Jelly
+       * (Press Start 2P + JetBrains Mono, dark default with light treatment).
+       */
       :root {
-        --bg: #0b1120;
-        --surface: #111827;
-        --surface-2: #1e293b;
-        --border: #1f2937;
-        --text: #f8fafc;
-        --muted: #94a3b8;
-        --accent: #38bdf8;
-        --gold: #facc15;
-        --silver: #cbd5e1;
-        --bronze: #fb923c;
+        color-scheme: light dark;
+
+        --font-pixel: "Press Start 2P", monospace;
+        --font-terminal: "JetBrains Mono", monospace;
+
+        --attract-bg-base: #ffffff;
+        --attract-bg-raised: #f4f6fa;
+        --attract-border-strong: #b9c3d4;
+        --attract-border-subtle: #d5dce8;
+        --attract-border-hairline: #e4e9f1;
+        --attract-skeleton: #e9edf4;
+        --attract-cyan: oklch(0.52 0.12 200);
+        --attract-cyan-fill: oklch(0.62 0.13 200);
+        --attract-magenta: oklch(0.52 0.16 330);
+        --attract-magenta-fill: oklch(0.62 0.15 330);
+        --attract-row-active: oklch(0.62 0.13 200 / 0.13);
+        --attract-row-flash: oklch(0.62 0.15 330 / 0.12);
+        --attract-text-primary: #131a26;
+        --attract-text-muted: #5a6779;
+        --attract-text-decorative: #97a2b3;
+        --attract-on-accent: #06070c;
+        --attract-cyan-glow: none;
+      }
+
+      .dark {
+        --attract-bg-base: #06070c;
+        --attract-bg-raised: #0c111c;
+        --attract-border-strong: #24304a;
+        --attract-border-subtle: #1a2233;
+        --attract-border-hairline: #12192a;
+        --attract-skeleton: #0f1524;
+        --attract-cyan: oklch(0.82 0.15 200);
+        --attract-cyan-fill: oklch(0.82 0.15 200);
+        --attract-magenta: oklch(0.82 0.15 330);
+        --attract-magenta-fill: oklch(0.82 0.15 330);
+        --attract-row-active: oklch(0.82 0.15 200 / 0.09);
+        --attract-row-flash: oklch(0.82 0.15 330 / 0.1);
+        --attract-text-primary: #d3dce8;
+        --attract-text-muted: #7c8aa0;
+        --attract-text-decorative: #3e4a5c;
+        --attract-on-accent: #06070c;
+        --attract-cyan-glow: 0 0 22px oklch(0.82 0.15 200 / 0.35);
       }
 
       * {
@@ -24,19 +77,25 @@
         padding: 0;
       }
 
+      html,
       body {
-        font-family:
-          -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter,
-          sans-serif;
-        background: radial-gradient(circle at top, #172554 0%, var(--bg) 45%);
-        color: var(--text);
+        overflow-x: clip;
+      }
+
+      body {
+        font-family: var(--font-terminal);
+        background: var(--attract-bg-base);
+        color: var(--attract-text-primary);
         min-height: 100vh;
         padding: 24px 16px 48px;
-        line-height: 1.4;
+        line-height: 1.5;
+        transition:
+          background-color 0.15s ease,
+          color 0.15s ease;
       }
 
       .container {
-        max-width: 1080px;
+        max-width: 1120px;
         margin: 0 auto;
       }
 
@@ -45,70 +104,104 @@
         flex-wrap: wrap;
         justify-content: space-between;
         align-items: flex-end;
-        gap: 12px;
+        gap: 14px;
         margin-bottom: 24px;
         padding-bottom: 16px;
-        border-bottom: 1px solid var(--border);
+        border-bottom: 1px solid var(--attract-border-subtle);
       }
 
       .brand {
-        font-size: 12px;
-        font-weight: 700;
+        font-family: var(--font-pixel);
+        font-size: 9px;
+        font-weight: 400;
         letter-spacing: 0.12em;
         text-transform: uppercase;
-        color: var(--accent);
-        margin-bottom: 4px;
+        color: var(--attract-magenta);
+        margin-bottom: 8px;
       }
 
       h1 {
-        font-size: clamp(22px, 4vw, 32px);
-        font-weight: 800;
-        letter-spacing: -0.02em;
+        font-family: var(--font-pixel);
+        font-size: clamp(13px, 2.6vw, 18px);
+        font-weight: 400;
+        line-height: 1.45;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--attract-cyan);
+        text-shadow: var(--attract-cyan-glow);
       }
 
       .meta {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         gap: 10px;
-        font-size: 13px;
-        color: var(--muted);
+        font-size: 11px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--attract-text-muted);
+      }
+
+      .live-status {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
       }
 
       .live-dot {
-        width: 8px;
-        height: 8px;
+        width: 6px;
+        height: 6px;
         border-radius: 50%;
-        background: #22c55e;
-        box-shadow: 0 0 8px #22c55e;
+        background: var(--attract-magenta-fill);
         display: inline-block;
+        animation: live-pulse 1.6s ease-in-out infinite;
       }
 
-      button.refresh {
-        background: var(--surface-2);
-        color: var(--text);
-        border: 1px solid #334155;
-        border-radius: 6px;
-        padding: 6px 12px;
-        font-size: 12px;
-        font-weight: 600;
-        cursor: pointer;
+      @keyframes live-pulse {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0.25;
+        }
       }
-      button.refresh:hover {
-        background: #334155;
+
+      button.arcade-btn {
+        font-family: var(--font-pixel);
+        font-size: 10px;
+        font-weight: 400;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        background: var(--attract-bg-base);
+        color: var(--attract-text-primary);
+        border: 1px solid var(--attract-border-strong);
+        border-radius: 2px;
+        padding: 9px 12px;
+        cursor: pointer;
+        transition:
+          background-color 0.15s ease,
+          border-color 0.15s ease,
+          color 0.15s ease;
+      }
+      button.arcade-btn:hover {
+        background: var(--attract-row-active);
+        border-color: var(--attract-cyan);
+        color: var(--attract-cyan);
       }
 
       /* Top 3 Podium */
       .podium {
         display: grid;
         grid-template-columns: repeat(3, 1fr);
-        gap: 12px;
+        gap: 14px;
         margin-bottom: 24px;
       }
 
       .podium-card {
-        background: var(--surface);
-        border: 1px solid var(--border);
-        border-radius: 12px;
+        background: var(--attract-bg-raised);
+        border: 1px solid var(--attract-border-subtle);
+        border-radius: 4px;
         padding: 16px;
         position: relative;
         overflow: hidden;
@@ -120,60 +213,75 @@
         top: 0;
         left: 0;
         right: 0;
-        height: 3px;
+        height: 2px;
       }
       .podium-card.rank-1::before {
-        background: var(--gold);
+        background: var(--attract-cyan-fill);
       }
       .podium-card.rank-2::before {
-        background: var(--silver);
+        background: var(--attract-magenta-fill);
       }
       .podium-card.rank-3::before {
-        background: var(--bronze);
+        background: var(--attract-border-strong);
       }
 
       .podium-rank {
-        font-size: 12px;
-        font-weight: 700;
+        font-family: var(--font-pixel);
+        font-size: 8px;
+        font-weight: 400;
         text-transform: uppercase;
-        letter-spacing: 0.08em;
-        margin-bottom: 6px;
+        letter-spacing: 0.1em;
+        margin-bottom: 10px;
       }
       .rank-1 .podium-rank {
-        color: var(--gold);
+        color: var(--attract-cyan);
       }
       .rank-2 .podium-rank {
-        color: var(--silver);
+        color: var(--attract-magenta);
       }
       .rank-3 .podium-rank {
-        color: var(--bronze);
+        color: var(--attract-text-muted);
       }
 
       .podium-name {
-        font-size: 18px;
+        font-family: var(--font-terminal);
+        font-size: 15px;
         font-weight: 700;
-        margin-bottom: 8px;
+        color: var(--attract-text-primary);
+        margin-bottom: 10px;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
       }
 
       .podium-score {
-        font-size: 28px;
-        font-weight: 800;
-        color: var(--text);
+        font-family: var(--font-pixel);
+        font-size: 18px;
+        font-weight: 400;
+        line-height: 1.3;
+        color: var(--attract-text-primary);
+        font-variant-numeric: tabular-nums;
+      }
+      .rank-1 .podium-score {
+        color: var(--attract-cyan);
+        text-shadow: var(--attract-cyan-glow);
       }
 
       .podium-sub {
-        font-size: 12px;
-        color: var(--muted);
+        display: block;
+        margin-top: 6px;
+        font-family: var(--font-terminal);
+        font-size: 11px;
+        font-weight: 400;
+        letter-spacing: 0.04em;
+        color: var(--attract-text-muted);
       }
 
       /* Table Card */
       .board {
-        background: var(--surface);
-        border: 1px solid var(--border);
-        border-radius: 12px;
+        background: var(--attract-bg-raised);
+        border: 1px solid var(--attract-border-subtle);
+        border-radius: 4px;
         overflow: hidden;
       }
 
@@ -183,21 +291,22 @@
       }
 
       thead th {
-        background: var(--surface-2);
-        color: var(--muted);
-        font-size: 11px;
-        font-weight: 700;
+        background: var(--attract-bg-raised);
+        color: var(--attract-text-decorative);
+        font-family: var(--font-pixel);
+        font-size: 7px;
+        font-weight: 400;
         text-transform: uppercase;
-        letter-spacing: 0.05em;
-        padding: 12px 10px;
+        letter-spacing: 0.1em;
+        padding: 13px 10px;
         text-align: right;
-        border-bottom: 1px solid var(--border);
+        border-bottom: 1px solid var(--attract-border-subtle);
         white-space: nowrap;
       }
 
       thead th.col-rank {
         text-align: center;
-        width: 52px;
+        width: 48px;
       }
       thead th.col-player {
         text-align: left;
@@ -209,94 +318,104 @@
 
       .week-date {
         display: block;
+        font-family: var(--font-terminal);
         font-size: 10px;
-        font-weight: 500;
-        color: #64748b;
+        font-weight: 400;
+        letter-spacing: 0.04em;
+        color: var(--attract-text-muted);
         text-transform: none;
-        margin-top: 2px;
+        margin-top: 4px;
       }
 
       tbody tr.player-row {
-        border-bottom: 1px solid var(--border);
-        transition: background 0.15s;
+        border-bottom: 1px solid var(--attract-border-hairline);
+        transition: background-color 0.15s ease;
       }
       tbody tr.player-row:hover {
-        background: rgba(255, 255, 255, 0.03);
+        background: var(--attract-row-active);
+      }
+      tbody tr.player-row.top-1 {
+        background: var(--attract-row-active);
+        box-shadow: inset 2px 0 0 var(--attract-cyan);
       }
       tbody tr.player-row:last-child {
         border-bottom: none;
       }
 
       td {
-        padding: 12px 10px;
-        font-size: 14px;
+        padding: 13px 10px;
+        font-family: var(--font-terminal);
+        font-size: 13px;
         text-align: right;
         font-variant-numeric: tabular-nums;
       }
 
       td.col-rank {
+        font-family: var(--font-pixel);
+        font-size: 9px;
         text-align: center;
-        font-weight: 800;
-        color: var(--muted);
+        font-weight: 400;
+        color: var(--attract-text-decorative);
       }
       tr.top-1 td.col-rank {
-        color: var(--gold);
+        color: var(--attract-cyan);
       }
       tr.top-2 td.col-rank {
-        color: var(--silver);
+        color: var(--attract-magenta);
       }
       tr.top-3 td.col-rank {
-        color: var(--bronze);
+        color: var(--attract-text-muted);
       }
 
       td.col-player {
         text-align: left;
-        font-weight: 600;
-        color: var(--text);
+        font-weight: 500;
+        color: var(--attract-text-primary);
+      }
+      tr.top-1 td.col-player {
+        color: var(--attract-cyan);
       }
 
       td.col-week {
-        color: #cbd5e1;
+        color: var(--attract-text-primary);
       }
       td.col-week.zero {
-        color: #475569;
+        color: var(--attract-text-decorative);
       }
       td.col-sub {
-        color: var(--muted);
+        color: var(--attract-text-muted);
       }
       td.col-total {
-        font-weight: 800;
-        font-size: 15px;
-        color: var(--accent);
+        font-weight: 700;
+        font-size: 14px;
+        color: var(--attract-cyan);
       }
 
       .bar-track {
         width: 100%;
-        height: 8px;
-        background: #1e293b;
-        border-radius: 999px;
+        height: 6px;
+        background: var(--attract-border-hairline);
+        border-radius: 2px;
         overflow: hidden;
       }
 
       .bar-fill {
         height: 100%;
-        border-radius: 999px;
-        background: linear-gradient(90deg, #0284c7, #38bdf8);
-      }
-      tr.top-1 .bar-fill {
-        background: linear-gradient(90deg, #ca8a04, #facc15);
+        border-radius: 2px;
+        background: var(--attract-cyan-fill);
       }
       tr.top-2 .bar-fill {
-        background: linear-gradient(90deg, #64748b, #cbd5e1);
+        background: var(--attract-magenta-fill);
       }
       tr.top-3 .bar-fill {
-        background: linear-gradient(90deg, #c2410c, #fb923c);
+        background: var(--attract-text-muted);
       }
 
       /* Mobile expandable detail row */
       tr.detail-row {
         display: none;
-        background: #0f172a;
+        background: var(--attract-bg-base);
+        border-bottom: 1px solid var(--attract-border-hairline);
       }
       tr.detail-row.open {
         display: table-row;
@@ -305,34 +424,55 @@
         display: grid;
         grid-template-columns: repeat(4, 1fr);
         gap: 8px;
-        padding: 10px 12px;
+        padding: 12px;
         text-align: left;
       }
       .detail-item {
-        background: var(--surface-2);
-        border-radius: 6px;
-        padding: 6px 8px;
+        background: var(--attract-bg-raised);
+        border: 1px solid var(--attract-border-hairline);
+        border-radius: 2px;
+        padding: 8px;
       }
       .detail-label {
+        font-family: var(--font-terminal);
         font-size: 10px;
-        color: var(--muted);
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--attract-text-muted);
       }
       .detail-val {
-        font-size: 14px;
+        font-family: var(--font-terminal);
+        font-size: 13px;
         font-weight: 700;
+        color: var(--attract-text-primary);
+        font-variant-numeric: tabular-nums;
+        margin-top: 2px;
       }
 
       .status {
         padding: 40px 20px;
         text-align: center;
-        color: var(--muted);
+        font-size: 12px;
+        color: var(--attract-text-muted);
       }
 
       .footer-note {
-        margin-top: 14px;
-        font-size: 12px;
-        color: var(--muted);
+        margin-top: 16px;
+        font-size: 11px;
+        line-height: 1.6;
+        color: var(--attract-text-muted);
         text-align: center;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .live-dot {
+          animation: none;
+        }
+        body,
+        button.arcade-btn,
+        tbody tr.player-row {
+          transition: none;
+        }
       }
 
       @media (max-width: 820px) {
@@ -353,7 +493,7 @@
         td.col-player::after {
           content: " ▾";
           font-size: 11px;
-          color: #475569;
+          color: var(--attract-text-decorative);
         }
       }
     </style>
@@ -366,11 +506,25 @@
           <h1 id="leagueTitle">Standings</h1>
         </div>
         <div class="meta">
-          <span
+          <span class="live-status"
             ><span class="live-dot"></span>
             <span id="updatedAt">Loading...</span></span
           >
-          <button class="refresh" onclick="loadStandings()">Refresh</button>
+          <button
+            class="arcade-btn"
+            id="themeToggle"
+            type="button"
+            onclick="toggleTheme()"
+          >
+            Light
+          </button>
+          <button
+            class="arcade-btn"
+            type="button"
+            onclick="loadStandings()"
+          >
+            Refresh
+          </button>
         </div>
       </header>
 
@@ -510,9 +664,20 @@
           if (!name) continue;
 
           const weekScores = weeks.map((_, idx) => row[2 + idx] || "");
-          const subTotal = Number(row[10]) || 0;
-          const total = Number(row[11]) || 0;
-          players.push({ rank, name, weekScores, subTotal, total });
+          const subTotal =
+            Number(String(row[10] || "").replace(/,/g, "")) || 0;
+          const total = Number(String(row[11] || "").replace(/,/g, "")) || 0;
+          const subTotalDisplay = (row[10] || "").trim() || String(subTotal);
+          const totalDisplay = (row[11] || "").trim() || String(total);
+          players.push({
+            rank,
+            name,
+            weekScores,
+            subTotal,
+            total,
+            subTotalDisplay,
+            totalDisplay,
+          });
         }
 
         const maxTotal = Math.max(1, ...players.map((p) => p.total));
@@ -528,7 +693,7 @@
           <div class="podium-card rank-${i + 1}">
             <div class="podium-rank">${labels[i]}</div>
             <div class="podium-name">${escapeHtml(p.name)}</div>
-            <div class="podium-score">${p.total} <span class="podium-sub">pts (sub ${p.subTotal})</span></div>
+            <div class="podium-score">${escapeHtml(p.totalDisplay)}<span class="podium-sub">pts · sub ${escapeHtml(p.subTotalDisplay)}</span></div>
           </div>
         `,
             )
@@ -539,7 +704,7 @@
         // Render Table Header
         document.getElementById("thead").innerHTML = `
         <tr>
-          <th class="col-rank">#</th>
+          <th class="col-rank">Rk</th>
           <th class="col-player">Player</th>
           ${weeks
             .map(
@@ -549,7 +714,7 @@
             )
             .join("")}
           <th class="col-sub">Sub</th>
-          <th class="col-total">Total</th>
+          <th class="col-total">Pts</th>
           <th class="col-bar">Progress</th>
         </tr>
       `;
@@ -562,7 +727,8 @@
             const pct = Math.round((p.total / maxTotal) * 100);
             const weekCells = p.weekScores
               .map((val) => {
-                const isZero = val === "" || val === "0";
+                const isZero =
+                  val === "" || val === "0" || val === "0.00" || val === "—";
                 return `<td class="col-week${isZero ? " zero" : ""}">${isZero ? "—" : escapeHtml(val)}</td>`;
               })
               .join("");
@@ -570,8 +736,9 @@
             const mobileDetails = weeks
               .map((w, i) => {
                 const val = p.weekScores[i];
-                const display =
-                  val === "" || val === "0" ? "—" : escapeHtml(val);
+                const isZero =
+                  val === "" || val === "0" || val === "0.00" || val === "—";
+                const display = isZero ? "—" : escapeHtml(val);
                 return `<div class="detail-item"><div class="detail-label">${escapeHtml(w.date || w.label)}</div><div class="detail-val">${display}</div></div>`;
               })
               .join("");
@@ -581,15 +748,15 @@
             <td class="col-rank">${p.rank}</td>
             <td class="col-player">${escapeHtml(p.name)}</td>
             ${weekCells}
-            <td class="col-sub">${p.subTotal}</td>
-            <td class="col-total">${p.total}</td>
+            <td class="col-sub">${escapeHtml(p.subTotalDisplay)}</td>
+            <td class="col-total">${escapeHtml(p.totalDisplay)}</td>
             <td class="col-bar"><div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div></td>
           </tr>
           <tr id="detail-${idx}" class="detail-row">
             <td colspan="${weeks.length + 5}">
               <div class="detail-grid">
                 ${mobileDetails}
-                <div class="detail-item"><div class="detail-label">Sub-Total</div><div class="detail-val">${p.subTotal}</div></div>
+                <div class="detail-item"><div class="detail-label">Sub-Total</div><div class="detail-val">${escapeHtml(p.subTotalDisplay)}</div></div>
               </div>
             </td>
           </tr>
@@ -606,6 +773,21 @@
         document.getElementById("detail-" + idx).classList.toggle("open");
       }
 
+      function syncThemeButton() {
+        const isDark = document.documentElement.classList.contains("dark");
+        const btn = document.getElementById("themeToggle");
+        if (btn) btn.textContent = isDark ? "Light" : "Dark";
+        const meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", isDark ? "#06070c" : "#ffffff");
+      }
+
+      function toggleTheme() {
+        const isDark = document.documentElement.classList.toggle("dark");
+        localStorage.setItem("stanpin-theme", isDark ? "dark" : "light");
+        syncThemeButton();
+      }
+
+      syncThemeButton();
       loadStandings();
       setInterval(loadStandings, CONFIG.AUTO_REFRESH_SECONDS * 1000);
     </script>
