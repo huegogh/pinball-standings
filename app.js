@@ -478,11 +478,19 @@ function renderNight(week, rows) {
   tableEl.style.display = "table";
 }
 
+function openNightFromStandings(viewId, event) {
+  if (event) event.stopPropagation();
+  selectView(viewId);
+  if (window.scrollY > 120) {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+}
+
 function renderStandings(rows) {
   const footerEl = document.getElementById("footerNote");
   if (footerEl) {
     footerEl.textContent =
-      "Rankings reflect Total with Lowest Week Dropped. On mobile, tap any player for weekly scores.";
+      "Rankings reflect Total with Lowest Week Dropped. Click any week score for night details; on mobile, tap any player first.";
   }
   // Title from Row 1 (first non-empty cell)
   const title = (rows[0] || []).find((v) => v) || "League Standings";
@@ -552,17 +560,22 @@ function renderStandings(rows) {
     podiumEl.style.display = "grid";
   }
 
+  const weekViewByIndex = new Map(state.weekViews.map((wv) => [wv.index, wv]));
+
   // Render Table Header
   document.getElementById("thead").innerHTML = `
     <tr>
       <th class="col-rank">Rk</th>
       <th class="col-player">Player</th>
       ${weeks
-        .map(
-          (w) => `
-        <th class="col-week">${escapeHtml(w.label)}<span class="week-date">${escapeHtml(w.date)}</span></th>
-      `,
-        )
+        .map((w, i) => {
+          const wv = weekViewByIndex.get(i);
+          const content = `${escapeHtml(w.label)}<span class="week-date">${escapeHtml(w.date)}</span>`;
+          if (wv) {
+            return `<th class="col-week"><button type="button" class="week-header-link" onclick="openNightFromStandings('${escapeHtml(wv.id)}', event)" title="View ${escapeHtml(wv.title)} scores">${content}</button></th>`;
+          }
+          return `<th class="col-week">${content}</th>`;
+        })
         .join("")}
       <th class="col-sub">Sub</th>
       <th class="col-total">Pts</th>
@@ -577,10 +590,15 @@ function renderStandings(rows) {
       const topClass = p.rank <= 3 ? " top-" + p.rank : "";
       const pct = Math.round((p.total / maxTotal) * 100);
       const weekCells = p.weekScores
-        .map((val) => {
+        .map((val, i) => {
           const isZero =
             val === "" || val === "0" || val === "0.00" || val === "—";
-          return `<td class="col-week${isZero ? " zero" : ""}">${isZero ? "—" : escapeHtml(val)}</td>`;
+          const display = isZero ? "—" : escapeHtml(val);
+          const wv = weekViewByIndex.get(i);
+          if (wv) {
+            return `<td class="col-week${isZero ? " zero" : ""}"><button type="button" class="week-score-link" onclick="openNightFromStandings('${escapeHtml(wv.id)}', event)" title="View ${escapeHtml(wv.title)} scores">${display}</button></td>`;
+          }
+          return `<td class="col-week${isZero ? " zero" : ""}">${display}</td>`;
         })
         .join("");
 
@@ -590,6 +608,10 @@ function renderStandings(rows) {
           const isZero =
             val === "" || val === "0" || val === "0.00" || val === "—";
           const display = isZero ? "—" : escapeHtml(val);
+          const wv = weekViewByIndex.get(i);
+          if (wv) {
+            return `<button type="button" class="detail-item detail-item-link" onclick="openNightFromStandings('${escapeHtml(wv.id)}', event)" aria-label="View ${escapeHtml(wv.title)} scores"><div class="detail-label">${escapeHtml(w.date || w.label)}</div><div class="detail-val">${display}</div></button>`;
+          }
           return `<div class="detail-item"><div class="detail-label">${escapeHtml(w.date || w.label)}</div><div class="detail-val">${display}</div></div>`;
         })
         .join("");

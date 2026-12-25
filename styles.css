@@ -448,6 +448,56 @@ td.col-week {
 td.col-week.zero {
   color: var(--attract-text-decorative);
 }
+.week-header-link {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+  text-align: right;
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+.week-header-link:hover,
+.week-header-link:focus-visible {
+  color: var(--attract-cyan);
+}
+.week-header-link:hover .week-date,
+.week-header-link:focus-visible .week-date {
+  color: var(--attract-cyan);
+}
+.week-header-link:focus-visible {
+  outline: 2px solid var(--attract-cyan);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+.week-score-link {
+  background: none;
+  border: none;
+  padding: 2px 4px;
+  margin: -2px -4px;
+  border-radius: 2px;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  color: inherit;
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease;
+}
+.week-score-link:hover,
+.week-score-link:focus-visible {
+  color: var(--attract-cyan);
+  background: var(--attract-row-active);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.week-score-link:focus-visible {
+  outline: 2px solid var(--attract-cyan);
+  outline-offset: 1px;
+}
 td.col-game {
   color: var(--attract-text-primary);
   vertical-align: middle;
@@ -521,6 +571,44 @@ tr.detail-row.open {
   padding: 8px;
   min-width: 0;
 }
+button.detail-item-link {
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  position: relative;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+button.detail-item-link .detail-label {
+  padding-right: 12px;
+}
+button.detail-item-link::after {
+  content: "›";
+  position: absolute;
+  top: 6px;
+  right: 7px;
+  font-family: var(--font-terminal);
+  font-size: 12px;
+  line-height: 1;
+  color: var(--attract-text-decorative);
+  transition: color 0.15s ease;
+}
+button.detail-item-link:hover,
+button.detail-item-link:active,
+button.detail-item-link:focus-visible {
+  border-color: var(--attract-cyan);
+  background: var(--attract-row-active);
+}
+button.detail-item-link:hover::after,
+button.detail-item-link:active::after,
+button.detail-item-link:focus-visible::after {
+  color: var(--attract-cyan);
+}
+button.detail-item-link:focus-visible {
+  outline: 2px solid var(--attract-cyan);
+  outline-offset: 1px;
+}
 .detail-label {
   font-family: var(--font-terminal);
   font-size: 10px;
@@ -575,6 +663,10 @@ tr.detail-row.open {
   body,
   button.arcade-btn,
   .view-tab,
+  .week-header-link,
+  .week-score-link,
+  button.detail-item-link,
+  button.detail-item-link::after,
   tbody tr.player-row {
     transition: none;
   }
