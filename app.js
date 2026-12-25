@@ -3,9 +3,38 @@
 // =========================================================
 const CONFIG = {
   CSV_URL:
-    "https://docs.google.com/spreadsheets/d/e/2PACX-1vT9ueOSjDCIIFd8AoFuFEwhfy25fJR65D-komCvdWgWG16w7SovxEmcSuf998AJjEYR3ETJpvbRLmNM/pub?gid=1405669399&single=true&output=csv",
+    "https://docs.google.com/spreadsheets/d/e/2PACX-1vSNAZ-O2gOSKNxARC395nng6d5xo9NyIwqWZk9cLDtJER3czjEBRLEqoT048lM5vMsmhC-xnEh-oyRZ/pub?gid=1405669399&single=true&output=csv",
+  // GIDs for Weeks 1–7 (preserved automatically when copying the template sheet)
+  WEEK_GIDS: [
+    "648114820",  // Week 1
+    "1201402275", // Week 2
+    "1529839811", // Week 3
+    "694987302",  // Week 4
+    "2031675696", // Week 5
+    "397508131",  // Week 6
+    "136711173",  // Week 7
+  ],
   AUTO_REFRESH_SECONDS: 60,
 };
+
+const state = {
+  activeView: "standings", // "standings" or "week-<index>"
+  weekViews: [],
+  standingsRows: null,
+  nightRowsByGid: {},
+  requestId: 0,
+};
+
+function buildSheetCsvUrl(gid) {
+  const url = new URL(CONFIG.CSV_URL);
+  if (gid != null) {
+    url.searchParams.set("gid", String(gid));
+  }
+  url.searchParams.set("single", "true");
+  url.searchParams.set("output", "csv");
+  url.searchParams.set("_t", String(Date.now()));
+  return url.toString();
+}
 
 // Standard RFC-4180 CSV parser (handles commas inside quotes)
 function parseCSV(text) {
@@ -64,6 +93,115 @@ function escapeHtml(str) {
   );
 }
 
+function setUpdatedTimestamp() {
+  const now = new Date();
+  document.getElementById("updatedAt").textContent =
+    "Updated " +
+    now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}
+
+function buildWeekViews(rows) {
+  const weekRow = rows[2] || [];
+  const dateRow = rows[3] || [];
+  const views = [];
+
+  for (let i = 0; i < CONFIG.WEEK_GIDS.length; i++) {
+    const gid = CONFIG.WEEK_GIDS[i];
+    if (!gid) continue;
+    const col = 2 + i;
+    const rawTitle = (dateRow[col] || "").trim();
+    const title = rawTitle.replace(/_/g, " ") || weekRow[col] || "Wk " + (i + 1);
+    views.push({
+      id: "week-" + i,
+      index: i,
+      label: weekRow[col] || "Wk " + (i + 1),
+      rawTitle,
+      title,
+      gid,
+    });
+  }
+  return views;
+}
+
+function renderViewTabs() {
+  const navEl = document.getElementById("viewNav");
+  const tabsEl = document.getElementById("viewTabs");
+  if (!navEl || !tabsEl) return;
+
+  const tabs = [
+    { id: "standings", title: "Standings" },
+    ...state.weekViews.map((w) => ({ id: w.id, title: w.title })),
+  ];
+
+  tabsEl.innerHTML = tabs
+    .map((tab) => {
+      const isActive = state.activeView === tab.id;
+      return `<button
+        type="button"
+        role="tab"
+        class="view-tab${isActive ? " active" : ""}"
+        data-view="${escapeHtml(tab.id)}"
+        aria-selected="${isActive ? "true" : "false"}"
+        onclick="selectView('${escapeHtml(tab.id)}')"
+      >${escapeHtml(tab.title)}</button>`;
+    })
+    .join("");
+
+  navEl.style.display = "block";
+}
+
+function syncActiveTabUI() {
+  const tabsEl = document.getElementById("viewTabs");
+  if (!tabsEl) return;
+  tabsEl.querySelectorAll(".view-tab").forEach((btn) => {
+    const isActive = btn.dataset.view === state.activeView;
+    btn.classList.toggle("active", isActive);
+    btn.setAttribute("aria-selected", isActive ? "true" : "false");
+    if (isActive) {
+      btn.scrollIntoView({
+        behavior: "smooth",
+        block: "nearest",
+        inline: "center",
+      });
+    }
+  });
+}
+
+async function fetchCsvRows(gid) {
+  const res = await fetch(buildSheetCsvUrl(gid));
+  if (!res.ok) throw new Error("HTTP " + res.status);
+  const csvText = await res.text();
+  return parseCSV(csvText);
+}
+
+async function selectView(viewId, { forceRefresh = false } = {}) {
+  state.activeView = viewId;
+  syncActiveTabUI();
+
+  if (viewId === "standings") {
+    if (!forceRefresh && state.standingsRows) {
+      renderStandings(state.standingsRows);
+      return;
+    }
+    await loadStandings();
+    return;
+  }
+
+  const week = state.weekViews.find((w) => w.id === viewId);
+  if (!week) {
+    state.activeView = "standings";
+    syncActiveTabUI();
+    await loadStandings();
+    return;
+  }
+
+  await loadNight(week, { forceRefresh });
+}
+
+async function refreshActiveView() {
+  await selectView(state.activeView, { forceRefresh: true });
+}
+
 async function loadStandings() {
   const statusEl = document.getElementById("status");
   if (!CONFIG.CSV_URL || CONFIG.CSV_URL.startsWith("PASTE_")) {
@@ -72,24 +210,83 @@ async function loadStandings() {
     return;
   }
 
+  const reqId = ++state.requestId;
   try {
-    const sep = CONFIG.CSV_URL.includes("?") ? "&" : "?";
-    const res = await fetch(CONFIG.CSV_URL + sep + "_t=" + Date.now());
-    if (!res.ok) throw new Error("HTTP " + res.status);
-    const csvText = await res.text();
-    render(parseCSV(csvText));
+    const rows = await fetchCsvRows(null);
+    if (reqId !== state.requestId) return;
 
-    const now = new Date();
-    document.getElementById("updatedAt").textContent =
-      "Updated " +
-      now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    state.standingsRows = rows;
+    state.weekViews = buildWeekViews(rows);
+    renderViewTabs();
+
+    if (state.activeView === "standings") {
+      renderStandings(rows);
+    }
+    setUpdatedTimestamp();
   } catch (err) {
+    if (reqId !== state.requestId) return;
     statusEl.style.display = "block";
     statusEl.textContent = "Could not load standings (" + err.message + ").";
   }
 }
 
-function render(rows) {
+async function loadNight(week, { forceRefresh = false } = {}) {
+  const statusEl = document.getElementById("status");
+  const podiumEl = document.getElementById("podium");
+  const tableEl = document.getElementById("table");
+
+  if (!forceRefresh && state.nightRowsByGid[week.gid]) {
+    renderNightPreview(week, state.nightRowsByGid[week.gid]);
+    return;
+  }
+
+  const reqId = ++state.requestId;
+  podiumEl.style.display = "none";
+  tableEl.style.display = "none";
+  statusEl.style.display = "block";
+  statusEl.textContent = "Loading " + week.title + " scores...";
+
+  try {
+    const rows = await fetchCsvRows(week.gid);
+    if (reqId !== state.requestId) return;
+
+    state.nightRowsByGid[week.gid] = rows;
+    renderNightPreview(week, rows);
+    setUpdatedTimestamp();
+  } catch (err) {
+    if (reqId !== state.requestId) return;
+    podiumEl.style.display = "none";
+    tableEl.style.display = "none";
+    statusEl.style.display = "block";
+    statusEl.textContent =
+      "Could not load " + week.title + " (" + err.message + ").";
+  }
+}
+
+function renderNightPreview(week, rows) {
+  const podiumEl = document.getElementById("podium");
+  const tableEl = document.getElementById("table");
+  const statusEl = document.getElementById("status");
+
+  const gameRow = rows[0] || [];
+  const games = [2, 4, 6, 8]
+    .map((c) => (gameRow[c] || "").trim())
+    .filter(Boolean);
+
+  let playerCount = 0;
+  for (let r = 2; r < rows.length; r++) {
+    if ((rows[r][1] || "").trim()) playerCount++;
+  }
+
+  podiumEl.style.display = "none";
+  tableEl.style.display = "none";
+  statusEl.style.display = "block";
+  statusEl.textContent = games.length
+    ? `${week.title} — ${playerCount} players · Games: ${games.join(", ")}`
+    : `${week.title} — No game scores posted yet.`;
+}
+
+function renderStandings(rows) {
   // Title from Row 1 (first non-empty cell)
   const title = (rows[0] || []).find((v) => v) || "League Standings";
   document.getElementById("leagueTitle").textContent = title;
@@ -245,4 +442,4 @@ function toggleTheme() {
 
 syncThemeButton();
 loadStandings();
-setInterval(loadStandings, CONFIG.AUTO_REFRESH_SECONDS * 1000);
+setInterval(refreshActiveView, CONFIG.AUTO_REFRESH_SECONDS * 1000);

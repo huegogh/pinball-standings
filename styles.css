@@ -166,6 +166,68 @@ button.arcade-btn:hover {
   color: var(--attract-cyan);
 }
 
+/* Horizontal View Switcher */
+.view-nav {
+  margin-bottom: 20px;
+  position: relative;
+}
+
+.view-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  padding: 2px 2px 4px;
+}
+
+.view-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.view-tab {
+  flex: 0 0 auto;
+  scroll-snap-align: start;
+  font-family: var(--font-pixel);
+  font-size: 9px;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  background: var(--attract-bg-raised);
+  color: var(--attract-text-muted);
+  border: 1px solid var(--attract-border-subtle);
+  border-radius: 3px;
+  padding: 10px 14px;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.view-tab:hover {
+  color: var(--attract-text-primary);
+  border-color: var(--attract-border-strong);
+  background: var(--attract-row-active);
+}
+
+.view-tab:focus-visible {
+  outline: 2px solid var(--attract-cyan);
+  outline-offset: 2px;
+}
+
+.view-tab.active {
+  background: var(--attract-row-active);
+  color: var(--attract-cyan);
+  border-color: var(--attract-cyan);
+  box-shadow: inset 0 -2px 0 var(--attract-cyan);
+}
+
 /* Top 3 Podium */
 .podium {
   display: grid;
@@ -468,6 +530,7 @@ tr.detail-row.open {
   }
   body,
   button.arcade-btn,
+  .view-tab,
   tbody tr.player-row {
     transition: none;
   }
