@@ -14,6 +14,8 @@ const CONFIG = {
     "397508131",  // Week 6
     "136711173",  // Week 7
   ],
+  // GID for the "Games" sheet (game high scores)
+  GAMES_GID: "469095266",
   AUTO_REFRESH_SECONDS: 60,
 };
 
@@ -22,6 +24,10 @@ const state = {
   weekViews: [],
   standingsRows: null,
   nightRowsByGid: {},
+  gamesHighScores: null,
+  gamesLoadPromise: null,
+  activeModalGame: null,
+  modalTriggerEl: null,
   requestId: 0,
 };
 
@@ -197,6 +203,9 @@ async function fetchCsvRows(gid) {
 }
 
 async function selectView(viewId, { forceRefresh = false } = {}) {
+  if (state.activeView !== viewId) {
+    closeHighScoreModal();
+  }
   state.activeView = viewId;
   syncActiveTabUI();
 
@@ -217,11 +226,258 @@ async function selectView(viewId, { forceRefresh = false } = {}) {
     return;
   }
 
+  loadGamesHighScores({ forceRefresh }).catch(() => {});
   await loadNight(week, { forceRefresh });
 }
 
 async function refreshActiveView() {
   await selectView(state.activeView, { forceRefresh: true });
+}
+
+function normalizeGameKey(name) {
+  return String(name || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+}
+
+function formatHighScore(raw) {
+  const trimmed = String(raw || "").trim();
+  if (!trimmed) return "";
+  if (/^\d+$/.test(trimmed)) {
+    return Number(trimmed).toLocaleString("en-US");
+  }
+  return trimmed;
+}
+
+function parseGamesData(rows) {
+  const byKey = new Map();
+  if (!rows || rows.length === 0) return byKey;
+
+  const headerIdx = rows.findIndex((row) =>
+    (row || []).some((cell) => /^game$/i.test((cell || "").trim())),
+  );
+  const headerRow = rows[headerIdx !== -1 ? headerIdx : 0] || [];
+  const startRow = headerIdx !== -1 ? headerIdx + 1 : 1;
+
+  const activeCol = headerRow.findIndex((c) =>
+    /^active\??$/i.test((c || "").trim()),
+  );
+  const gameColIdx = headerRow.findIndex((c) =>
+    /^game$/i.test((c || "").trim()),
+  );
+  const gameCol = gameColIdx !== -1 ? gameColIdx : 1;
+
+  let lastNonEmptyHeaderCol = headerRow.length - 1;
+  while (
+    lastNonEmptyHeaderCol > 0 &&
+    !(headerRow[lastNonEmptyHeaderCol] || "").trim()
+  ) {
+    lastNonEmptyHeaderCol--;
+  }
+
+  const scoreColIdx = headerRow.findIndex((c) =>
+    /^high[-_ ]?score$/i.test((c || "").trim()),
+  );
+  const initialsColIdx = headerRow.findIndex((c) =>
+    /^high[-_ ]?score[-_ ]?(initials?|name|player)$/i.test((c || "").trim()),
+  );
+  const dateColIdx = headerRow.findIndex((c) =>
+    /^high[-_ ]?score[-_ ]?date$/i.test((c || "").trim()),
+  );
+
+  const scoreCol =
+    scoreColIdx !== -1 ? scoreColIdx : Math.max(gameCol + 1, lastNonEmptyHeaderCol - 2);
+  const initialsCol =
+    initialsColIdx !== -1
+      ? initialsColIdx
+      : Math.max(gameCol + 2, lastNonEmptyHeaderCol - 1);
+  const dateCol =
+    dateColIdx !== -1 ? dateColIdx : Math.max(gameCol + 3, lastNonEmptyHeaderCol);
+
+  for (let r = startRow; r < rows.length; r++) {
+    const row = rows[r];
+    if (!row) continue;
+
+    if (activeCol !== -1) {
+      const activeVal = (row[activeCol] || "").trim();
+      if (!/^(true|false)$/i.test(activeVal)) continue;
+    }
+
+    const name = (row[gameCol] || "").trim();
+    if (!name) continue;
+
+    const entry = {
+      name,
+      highScore: formatHighScore(row[scoreCol]),
+      initials: (row[initialsCol] || "").trim(),
+      date: (row[dateCol] || "").trim(),
+    };
+    byKey.set(normalizeGameKey(name), entry);
+  }
+
+  return byKey;
+}
+
+function findGameHighScore(gameName) {
+  if (!state.gamesHighScores) return null;
+  const key = normalizeGameKey(gameName);
+  if (!key) return null;
+
+  const exact = state.gamesHighScores.get(key);
+  if (exact) return exact;
+
+  for (const [entryKey, entry] of state.gamesHighScores.entries()) {
+    if (entryKey.startsWith(key + ":") || key.startsWith(entryKey + ":")) {
+      return entry;
+    }
+  }
+  return null;
+}
+
+async function loadGamesHighScores({ forceRefresh = false } = {}) {
+  if (!CONFIG.GAMES_GID) return new Map();
+  if (!forceRefresh && state.gamesHighScores) {
+    return state.gamesHighScores;
+  }
+  if (!forceRefresh && state.gamesLoadPromise) {
+    return state.gamesLoadPromise;
+  }
+
+  const promise = fetchCsvRows(CONFIG.GAMES_GID)
+    .then((rows) => {
+      const parsed = parseGamesData(rows);
+      state.gamesHighScores = parsed;
+      if (state.activeModalGame) {
+        renderHighScoreModalContent(state.activeModalGame);
+      }
+      return parsed;
+    })
+    .finally(() => {
+      if (state.gamesLoadPromise === promise) {
+        state.gamesLoadPromise = null;
+      }
+    });
+
+  state.gamesLoadPromise = promise;
+  return promise;
+}
+
+function renderHighScoreModalContent(gameName, { loading = false, error = "" } = {}) {
+  const titleEl = document.getElementById("modalGameTitle");
+  const bodyEl = document.getElementById("modalBody");
+  if (!titleEl || !bodyEl) return;
+
+  const record = findGameHighScore(gameName);
+  titleEl.textContent = (record && record.name) || gameName;
+
+  if (loading) {
+    bodyEl.innerHTML = `<div class="modal-empty">Loading high score...</div>`;
+    return;
+  }
+
+  if (error) {
+    bodyEl.innerHTML = `<div class="modal-empty">Could not load high score (${escapeHtml(error)}).</div>`;
+    return;
+  }
+
+  const hasData =
+    record && (record.highScore || record.initials || record.date);
+
+  if (!hasData) {
+    bodyEl.innerHTML = `<div class="modal-empty">No high score recorded for this game yet.</div>`;
+    return;
+  }
+
+  const scoreDisplay = record.highScore || "—";
+  const initialsDisplay = record.initials || "—";
+  const dateDisplay = record.date || "—";
+
+  bodyEl.innerHTML = `
+    <div class="modal-score-panel">
+      <div class="modal-field-label">High Score</div>
+      <div class="modal-score-value">${escapeHtml(scoreDisplay)}</div>
+    </div>
+    <div class="modal-meta-grid">
+      <div class="modal-meta-item">
+        <div class="modal-field-label">Set By</div>
+        <div class="modal-meta-value holder">${escapeHtml(initialsDisplay)}</div>
+      </div>
+      <div class="modal-meta-item">
+        <div class="modal-field-label">Date Set</div>
+        <div class="modal-meta-value">${escapeHtml(dateDisplay)}</div>
+      </div>
+    </div>
+  `;
+}
+
+async function openGameHighScoreModal(gameName, event) {
+  if (event) event.stopPropagation();
+  const modalEl = document.getElementById("highScoreModal");
+  const closeBtn = document.getElementById("modalCloseBtn");
+  if (!modalEl || !gameName) return;
+
+  state.activeModalGame = gameName;
+  state.modalTriggerEl =
+    (event && event.currentTarget) || document.activeElement;
+
+  modalEl.hidden = false;
+  document.body.classList.add("modal-open");
+
+  if (state.gamesHighScores) {
+    renderHighScoreModalContent(gameName);
+  } else {
+    renderHighScoreModalContent(gameName, { loading: true });
+    try {
+      await loadGamesHighScores();
+      if (state.activeModalGame === gameName) {
+        renderHighScoreModalContent(gameName);
+      }
+    } catch (err) {
+      if (state.activeModalGame === gameName) {
+        renderHighScoreModalContent(gameName, { error: err.message });
+      }
+    }
+  }
+
+  if (closeBtn) closeBtn.focus();
+}
+
+function closeHighScoreModal() {
+  const modalEl = document.getElementById("highScoreModal");
+  if (!modalEl || modalEl.hidden) return;
+
+  modalEl.hidden = true;
+  document.body.classList.remove("modal-open");
+  state.activeModalGame = null;
+
+  const trigger = state.modalTriggerEl;
+  state.modalTriggerEl = null;
+  if (trigger && typeof trigger.focus === "function" && trigger.isConnected) {
+    trigger.focus();
+  }
+}
+
+function initHighScoreModal() {
+  const modalEl = document.getElementById("highScoreModal");
+  const closeBtn = document.getElementById("modalCloseBtn");
+  if (!modalEl) return;
+
+  if (closeBtn) {
+    closeBtn.addEventListener("click", closeHighScoreModal);
+  }
+
+  modalEl.addEventListener("click", (event) => {
+    if (event.target === modalEl) {
+      closeHighScoreModal();
+    }
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !modalEl.hidden) {
+      closeHighScoreModal();
+    }
+  });
 }
 
 async function loadStandings() {
@@ -371,7 +627,7 @@ function renderNight(week, rows) {
     footerEl.textContent =
       "Rankings reflect total normalized points for " +
       week.title +
-      ". On mobile, tap any player for game scores.";
+      ". Click any game title for its high score; on mobile, tap any player first.";
   }
 
   const { games, players } = parseNightData(rows);
@@ -415,7 +671,10 @@ function renderNight(week, rows) {
       <th class="col-rank">Rk</th>
       <th class="col-player">Player</th>
       ${games
-        .map((g) => `<th class="col-game">${escapeHtml(g.name)}</th>`)
+        .map(
+          (g) =>
+            `<th class="col-game"><button type="button" class="game-header-link" data-game-name="${escapeHtml(g.name)}" onclick="openGameHighScoreModal(this.dataset.gameName, event)" title="View ${escapeHtml(g.name)} high score">${escapeHtml(g.name)}</button></th>`,
+        )
         .join("")}
       <th class="col-total">Pts</th>
       <th class="col-bar">Progress</th>
@@ -446,11 +705,11 @@ function renderNight(week, rows) {
           const ptsDisplay = g.pts || "—";
           const scoreDisplay = g.score || "No score";
           return `
-            <div class="detail-item">
+            <button type="button" class="detail-item detail-item-link" data-game-name="${escapeHtml(g.gameName)}" onclick="openGameHighScoreModal(this.dataset.gameName, event)" aria-label="View ${escapeHtml(g.gameName)} high score">
               <div class="detail-label">${escapeHtml(g.gameName)}</div>
               <div class="detail-val${g.played ? "" : " zero"}">${escapeHtml(ptsDisplay)}</div>
               <div class="detail-sub">${escapeHtml(scoreDisplay)}</div>
-            </div>
+            </button>
           `;
         })
         .join("");
@@ -661,5 +920,7 @@ function toggleTheme() {
 }
 
 syncThemeButton();
+initHighScoreModal();
 loadStandings();
+loadGamesHighScores().catch(() => {});
 setInterval(refreshActiveView, CONFIG.AUTO_REFRESH_SECONDS * 1000);

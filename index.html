@@ -78,6 +78,29 @@
       </div>
     </div>
 
+    <div
+      id="highScoreModal"
+      class="modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modalGameTitle"
+      hidden
+    >
+      <div class="modal-card" role="document">
+        <button
+          type="button"
+          id="modalCloseBtn"
+          class="modal-close"
+          aria-label="Close modal"
+        >
+          &times;
+        </button>
+        <div class="modal-eyebrow">Game High Score</div>
+        <h2 id="modalGameTitle" class="modal-title"></h2>
+        <div id="modalBody" class="modal-body"></div>
+      </div>
+    </div>
+
     <script src="app.js" defer></script>
   </body>
 </html>
