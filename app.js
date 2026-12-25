@@ -100,15 +100,37 @@ function setUpdatedTimestamp() {
     now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
 
-function buildWeekViews(rows) {
+function detectStandingsColumns(rows) {
   const weekRow = rows[2] || [];
   const dateRow = rows[3] || [];
+
+  const subColIdx = dateRow.findIndex(
+    (v, c) => c >= 2 && /^sub[- ]?total$/i.test((v || "").trim()),
+  );
+  const totalColIdx = dateRow.findIndex(
+    (v, c) =>
+      c >= 2 &&
+      (/lowest dropped/i.test((v || "").trim()) ||
+        /^total$/i.test((weekRow[c] || "").trim())),
+  );
+
+  const subTotalCol = subColIdx !== -1 ? subColIdx : 9;
+  const totalCol = totalColIdx !== -1 ? totalColIdx : subTotalCol + 1;
+  const weekEndCol = Math.max(2, subTotalCol - 1);
+
+  return { weekRow, dateRow, weekStartCol: 2, weekEndCol, subTotalCol, totalCol };
+}
+
+function buildWeekViews(rows) {
+  const { weekRow, dateRow, weekStartCol, weekEndCol } =
+    detectStandingsColumns(rows);
+  const weekCount = weekEndCol - weekStartCol + 1;
   const views = [];
 
-  for (let i = 0; i < CONFIG.WEEK_GIDS.length; i++) {
+  for (let i = 0; i < Math.min(CONFIG.WEEK_GIDS.length, weekCount); i++) {
     const gid = CONFIG.WEEK_GIDS[i];
     if (!gid) continue;
-    const col = 2 + i;
+    const col = weekStartCol + i;
     const rawTitle = (dateRow[col] || "").trim();
     const title = rawTitle.replace(/_/g, " ") || weekRow[col] || "Wk " + (i + 1);
     views.push({
@@ -467,13 +489,13 @@ function renderStandings(rows) {
   document.getElementById("leagueTitle").textContent = title;
   document.title = title + " — StanPin";
 
-  // Week labels (Row 3, cols C..J) and dates (Row 4, cols C..J)
-  const weekRow = rows[2] || [];
-  const dateRow = rows[3] || [];
+  // Dynamically detect week columns, Sub-Total, and Total from Rows 3–4
+  const { weekRow, dateRow, weekStartCol, weekEndCol, subTotalCol, totalCol } =
+    detectStandingsColumns(rows);
   const weeks = [];
-  for (let c = 2; c <= 9; c++) {
+  for (let c = weekStartCol; c <= weekEndCol; c++) {
     weeks.push({
-      label: weekRow[c] || "Wk " + (c - 1),
+      label: weekRow[c] || "Wk " + (c - weekStartCol + 1),
       date: (dateRow[c] || "").replace(/_/g, " "),
     });
   }
@@ -487,11 +509,12 @@ function renderStandings(rows) {
     if (isNaN(rank)) break;
     if (!name) continue;
 
-    const weekScores = weeks.map((_, idx) => row[2 + idx] || "");
-    const subTotal = Number(String(row[10] || "").replace(/,/g, "")) || 0;
-    const total = Number(String(row[11] || "").replace(/,/g, "")) || 0;
-    const subTotalDisplay = (row[10] || "").trim() || String(subTotal);
-    const totalDisplay = (row[11] || "").trim() || String(total);
+    const weekScores = weeks.map((_, idx) => row[weekStartCol + idx] || "");
+    const subTotal =
+      Number(String(row[subTotalCol] || "").replace(/,/g, "")) || 0;
+    const total = Number(String(row[totalCol] || "").replace(/,/g, "")) || 0;
+    const subTotalDisplay = (row[subTotalCol] || "").trim() || String(subTotal);
+    const totalDisplay = (row[totalCol] || "").trim() || String(total);
     players.push({
       rank,
       name,
