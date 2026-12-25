@@ -236,7 +236,7 @@ async function loadNight(week, { forceRefresh = false } = {}) {
   const tableEl = document.getElementById("table");
 
   if (!forceRefresh && state.nightRowsByGid[week.gid]) {
-    renderNightPreview(week, state.nightRowsByGid[week.gid]);
+    renderNight(week, state.nightRowsByGid[week.gid]);
     return;
   }
 
@@ -251,7 +251,7 @@ async function loadNight(week, { forceRefresh = false } = {}) {
     if (reqId !== state.requestId) return;
 
     state.nightRowsByGid[week.gid] = rows;
-    renderNightPreview(week, rows);
+    renderNight(week, rows);
     setUpdatedTimestamp();
   } catch (err) {
     if (reqId !== state.requestId) return;
@@ -263,30 +263,205 @@ async function loadNight(week, { forceRefresh = false } = {}) {
   }
 }
 
-function renderNightPreview(week, rows) {
+function formatPlaceLabel(rank, isTied) {
+  const names = { 1: "1st Place", 2: "2nd Place", 3: "3rd Place" };
+  const base = names[rank] || rank + "th Place";
+  return isTied ? "T-" + base : base;
+}
+
+function parseNightData(rows) {
+  const gameRow = rows[0] || [];
+  const gameColStarts = [2, 4, 6, 8];
+  const games = gameColStarts.map((col, idx) => ({
+    name: (gameRow[col] || "").trim() || "Game " + (idx + 1),
+    scoreCol: col,
+    ptsCol: col + 1,
+  }));
+
+  const players = [];
+  for (let r = 2; r < rows.length; r++) {
+    const row = rows[r];
+    if (!row) continue;
+    const name = (row[1] || "").trim();
+    if (!name) continue;
+
+    const gameResults = games.map((g) => {
+      const rawScore = (row[g.scoreCol] || "").trim();
+      const rawPts = (row[g.ptsCol] || "").trim();
+      const hasScore = rawScore !== "" && rawScore !== "0" && rawScore !== "—";
+      const hasPts = rawPts !== "" && rawPts !== "—";
+      return {
+        gameName: g.name,
+        score: hasScore ? rawScore : "",
+        pts: hasPts ? rawPts : "",
+        played: hasScore || hasPts,
+      };
+    });
+
+    const totalNum = Number(String(row[10] || "").replace(/,/g, "")) || 0;
+    const totalDisplay = (row[10] || "").trim() || totalNum.toFixed(2);
+    const gamesPlayed = gameResults.filter((g) => g.played).length;
+
+    if (gamesPlayed === 0 && totalNum === 0) continue;
+
+    players.push({
+      name,
+      gameResults,
+      gamesPlayed,
+      total: totalNum,
+      totalDisplay,
+    });
+  }
+
+  // Sort by total points descending, then alphabetically for stable tie order
+  players.sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
+
+  // Standard competition ranking (1, 2, 2, 4...)
+  let prevTotal = null;
+  let currentRank = 0;
+  players.forEach((p, idx) => {
+    if (prevTotal === null || Math.abs(p.total - prevTotal) > 1e-9) {
+      currentRank = idx + 1;
+      prevTotal = p.total;
+    }
+    p.rank = currentRank;
+  });
+
+  // Mark tied ranks
+  const rankCounts = {};
+  players.forEach((p) => {
+    rankCounts[p.rank] = (rankCounts[p.rank] || 0) + 1;
+  });
+  players.forEach((p) => {
+    p.isTied = rankCounts[p.rank] > 1;
+  });
+
+  return { games, players };
+}
+
+function renderNight(week, rows) {
   const podiumEl = document.getElementById("podium");
   const tableEl = document.getElementById("table");
   const statusEl = document.getElementById("status");
+  const footerEl = document.getElementById("footerNote");
 
-  const gameRow = rows[0] || [];
-  const games = [2, 4, 6, 8]
-    .map((c) => (gameRow[c] || "").trim())
-    .filter(Boolean);
-
-  let playerCount = 0;
-  for (let r = 2; r < rows.length; r++) {
-    if ((rows[r][1] || "").trim()) playerCount++;
+  if (footerEl) {
+    footerEl.textContent =
+      "Rankings reflect total normalized points for " +
+      week.title +
+      ". On mobile, tap any player for game scores.";
   }
 
-  podiumEl.style.display = "none";
-  tableEl.style.display = "none";
-  statusEl.style.display = "block";
-  statusEl.textContent = games.length
-    ? `${week.title} — ${playerCount} players · Games: ${games.join(", ")}`
-    : `${week.title} — No game scores posted yet.`;
+  const { games, players } = parseNightData(rows);
+
+  if (players.length === 0) {
+    podiumEl.style.display = "none";
+    tableEl.style.display = "none";
+    statusEl.style.display = "block";
+    statusEl.textContent = "No scores posted for " + week.title + " yet.";
+    return;
+  }
+
+  const maxTotal = Math.max(1, ...players.map((p) => p.total));
+
+  // Render Top 3 Podium
+  const top3 = players.slice(0, 3);
+  podiumEl.innerHTML = top3
+    .map((p, i) => {
+      const cardRank = Math.min(p.rank, 3);
+      const gamesLabel =
+        p.gamesPlayed === 1 ? "1 game" : p.gamesPlayed + "/" + games.length + " games";
+      return `
+      <div class="podium-card rank-${cardRank || i + 1}">
+        <div class="podium-identity">
+          <div class="podium-rank">${escapeHtml(formatPlaceLabel(p.rank, p.isTied))}</div>
+          <div class="podium-name" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</div>
+        </div>
+        <div class="podium-metrics">
+          <div class="podium-score">${escapeHtml(p.totalDisplay)}</div>
+          <div class="podium-sub">pts · ${escapeHtml(gamesLabel)}</div>
+        </div>
+      </div>
+    `;
+    })
+    .join("");
+  podiumEl.style.display = "grid";
+
+  // Render Table Header
+  document.getElementById("thead").innerHTML = `
+    <tr>
+      <th class="col-rank">Rk</th>
+      <th class="col-player">Player</th>
+      ${games
+        .map((g) => `<th class="col-game">${escapeHtml(g.name)}</th>`)
+        .join("")}
+      <th class="col-total">Pts</th>
+      <th class="col-bar">Progress</th>
+    </tr>
+  `;
+
+  // Render Table Body
+  const tbody = document.getElementById("tbody");
+  tbody.innerHTML = players
+    .map((p, idx) => {
+      const topClass = p.rank <= 3 ? " top-" + p.rank : "";
+      const pct = Math.round((p.total / maxTotal) * 100);
+      const rankDisplay = p.isTied ? "T" + p.rank : String(p.rank);
+
+      const gameCells = p.gameResults
+        .map((g) => {
+          if (!g.played) {
+            return `<td class="col-game zero">—</td>`;
+          }
+          const ptsText = g.pts || "—";
+          const scoreText = g.score || "—";
+          return `<td class="col-game"><span class="game-pts">${escapeHtml(ptsText)}</span><span class="game-raw">${escapeHtml(scoreText)}</span></td>`;
+        })
+        .join("");
+
+      const mobileDetails = p.gameResults
+        .map((g) => {
+          const ptsDisplay = g.pts || "—";
+          const scoreDisplay = g.score || "No score";
+          return `
+            <div class="detail-item">
+              <div class="detail-label">${escapeHtml(g.gameName)}</div>
+              <div class="detail-val${g.played ? "" : " zero"}">${escapeHtml(ptsDisplay)}</div>
+              <div class="detail-sub">${escapeHtml(scoreDisplay)}</div>
+            </div>
+          `;
+        })
+        .join("");
+
+      return `
+      <tr class="player-row${topClass}" onclick="toggleDetail(${idx})">
+        <td class="col-rank">${escapeHtml(rankDisplay)}</td>
+        <td class="col-player">${escapeHtml(p.name)}</td>
+        ${gameCells}
+        <td class="col-total">${escapeHtml(p.totalDisplay)}</td>
+        <td class="col-bar"><div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div></td>
+      </tr>
+      <tr id="detail-${idx}" class="detail-row">
+        <td colspan="${games.length + 4}">
+          <div class="detail-grid night-detail-grid">
+            ${mobileDetails}
+          </div>
+        </td>
+      </tr>
+    `;
+    })
+    .join("");
+
+  statusEl.style.display = "none";
+  tableEl.style.display = "table";
 }
 
 function renderStandings(rows) {
+  const footerEl = document.getElementById("footerNote");
+  if (footerEl) {
+    footerEl.textContent =
+      "Rankings reflect Total with Lowest Week Dropped. On mobile, tap any player for weekly scores.";
+  }
   // Title from Row 1 (first non-empty cell)
   const title = (rows[0] || []).find((v) => v) || "League Standings";
   document.getElementById("leagueTitle").textContent = title;
