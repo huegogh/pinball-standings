@@ -142,9 +142,14 @@ function render(rows) {
       .map(
         (p, i) => `
       <div class="podium-card rank-${i + 1}">
-        <div class="podium-rank">${labels[i]}</div>
-        <div class="podium-name">${escapeHtml(p.name)}</div>
-        <div class="podium-score">${escapeHtml(p.totalDisplay)}<span class="podium-sub">pts · sub ${escapeHtml(p.subTotalDisplay)}</span></div>
+        <div class="podium-identity">
+          <div class="podium-rank">${labels[i]}</div>
+          <div class="podium-name" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</div>
+        </div>
+        <div class="podium-metrics">
+          <div class="podium-score">${escapeHtml(p.totalDisplay)}</div>
+          <div class="podium-sub">pts · sub ${escapeHtml(p.subTotalDisplay)}</div>
+        </div>
       </div>
     `,
       )
