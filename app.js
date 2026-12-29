@@ -6,13 +6,13 @@ const CONFIG = {
     "https://docs.google.com/spreadsheets/d/e/2PACX-1vSNAZ-O2gOSKNxARC395nng6d5xo9NyIwqWZk9cLDtJER3czjEBRLEqoT048lM5vMsmhC-xnEh-oyRZ/pub?gid=1405669399&single=true&output=csv",
   // GIDs for Weeks 1–7 (preserved automatically when copying the template sheet)
   WEEK_GIDS: [
-    "648114820",  // Week 1
+    "648114820", // Week 1
     "1201402275", // Week 2
     "1529839811", // Week 3
-    "694987302",  // Week 4
+    "694987302", // Week 4
     "2031675696", // Week 5
-    "397508131",  // Week 6
-    "136711173",  // Week 7
+    "397508131", // Week 6
+    "136711173", // Week 7
   ],
   // GID for the "Games" sheet (game high scores)
   GAMES_GID: "469095266",
@@ -124,7 +124,14 @@ function detectStandingsColumns(rows) {
   const totalCol = totalColIdx !== -1 ? totalColIdx : subTotalCol + 1;
   const weekEndCol = Math.max(2, subTotalCol - 1);
 
-  return { weekRow, dateRow, weekStartCol: 2, weekEndCol, subTotalCol, totalCol };
+  return {
+    weekRow,
+    dateRow,
+    weekStartCol: 2,
+    weekEndCol,
+    subTotalCol,
+    totalCol,
+  };
 }
 
 function buildWeekViews(rows) {
@@ -138,7 +145,8 @@ function buildWeekViews(rows) {
     if (!gid) continue;
     const col = weekStartCol + i;
     const rawTitle = (dateRow[col] || "").trim();
-    const title = rawTitle.replace(/_/g, " ") || weekRow[col] || "Wk " + (i + 1);
+    const title =
+      rawTitle.replace(/_/g, " ") || weekRow[col] || "Wk " + (i + 1);
     views.push({
       id: "week-" + i,
       index: i,
@@ -287,13 +295,17 @@ function parseGamesData(rows) {
   );
 
   const scoreCol =
-    scoreColIdx !== -1 ? scoreColIdx : Math.max(gameCol + 1, lastNonEmptyHeaderCol - 2);
+    scoreColIdx !== -1
+      ? scoreColIdx
+      : Math.max(gameCol + 1, lastNonEmptyHeaderCol - 2);
   const initialsCol =
     initialsColIdx !== -1
       ? initialsColIdx
       : Math.max(gameCol + 2, lastNonEmptyHeaderCol - 1);
   const dateCol =
-    dateColIdx !== -1 ? dateColIdx : Math.max(gameCol + 3, lastNonEmptyHeaderCol);
+    dateColIdx !== -1
+      ? dateColIdx
+      : Math.max(gameCol + 3, lastNonEmptyHeaderCol);
 
   for (let r = startRow; r < rows.length; r++) {
     const row = rows[r];
@@ -363,7 +375,10 @@ async function loadGamesHighScores({ forceRefresh = false } = {}) {
   return promise;
 }
 
-function renderHighScoreModalContent(gameName, { loading = false, error = "" } = {}) {
+function renderHighScoreModalContent(
+  gameName,
+  { loading = false, error = "" } = {},
+) {
   const titleEl = document.getElementById("modalGameTitle");
   const bodyEl = document.getElementById("modalBody");
   if (!titleEl || !bodyEl) return;
@@ -577,7 +592,7 @@ function parseNightData(rows) {
     });
 
     const totalNum = Number(String(row[10] || "").replace(/,/g, "")) || 0;
-    const totalDisplay = (row[10] || "").trim() || totalNum.toFixed(2);
+    const totalDisplay = Math.round(Number((row[10] || "").trim())) || totalNum;
     const gamesPlayed = gameResults.filter((g) => g.played).length;
 
     if (gamesPlayed === 0 && totalNum === 0) continue;
@@ -648,7 +663,9 @@ function renderNight(week, rows) {
     .map((p, i) => {
       const cardRank = Math.min(p.rank, 3);
       const gamesLabel =
-        p.gamesPlayed === 1 ? "1 game" : p.gamesPlayed + "/" + games.length + " games";
+        p.gamesPlayed === 1
+          ? "1 game"
+          : p.gamesPlayed + "/" + games.length + " games";
       return `
       <div class="podium-card rank-${cardRank || i + 1}">
         <div class="podium-identity">
@@ -781,7 +798,9 @@ function renderStandings(rows) {
       Number(String(row[subTotalCol] || "").replace(/,/g, "")) || 0;
     const total = Number(String(row[totalCol] || "").replace(/,/g, "")) || 0;
     const subTotalDisplay = (row[subTotalCol] || "").trim() || String(subTotal);
-    const totalDisplay = (row[totalCol] || "").trim() || String(total);
+    const totalDisplay = Math.round(
+      Number((row[totalCol] || "").trim() || String(total)),
+    );
     players.push({
       rank,
       name,
